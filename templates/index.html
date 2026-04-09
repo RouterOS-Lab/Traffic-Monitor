@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ROS 实时流量监控大屏</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            background-color: #0a0a0a;
+            color: #ffffff;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            min-height: 100vh;
+            padding: 0 20px;
+        }
+        header {
+            padding: 20px 20px 10px;
+            text-align: center;
+        }
+        .main-title {
+            font-size: 26px;
+            font-weight: bold;
+            letter-spacing: 4px;
+            background: linear-gradient(90deg, #00d4ff, #76ff03);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 4px;
+        }
+        .sub-title {
+            font-size: 12px;
+            color: #555;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+        .chart-wrapper {
+            width: 100%;
+            max-width: 1400px;
+            background: linear-gradient(145deg, #1a1a1a, #1e1e1e);
+            border-radius: 16px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.05);
+            padding: 15px;
+            border: 1px solid #2a2a2a;
+            display: flex;
+            flex-direction: column;
+        }
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            padding: 0 5px;
+        }
+        .chart-title {
+            font-size: 14px;
+            color: #666;
+            font-weight: 500;
+        }
+        .time-selector {
+            display: flex;
+            gap: 6px;
+        }
+        .time-btn {
+            padding: 4px 10px;
+            font-size: 11px;
+            color: #555;
+            background: transparent;
+            border: 1px solid #333;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .time-btn:hover {
+            color: #00d4ff;
+            border-color: #00d4ff;
+        }
+        .time-btn.active {
+            color: #0a0a0a;
+            background: #00d4ff;
+            border-color: #00d4ff;
+        }
+        #monitor-container {
+            width: 100%;
+            height: 55vh;
+        }
+        .bottom-bar {
+            width: 100%;
+            max-width: 1400px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-top: 12px;
+            padding: 12px 20px;
+            background: linear-gradient(145deg, #1a1a1a, #1e1e1e);
+            border-radius: 10px;
+            border: 1px solid #2a2a2a;
+        }
+        .device-info {
+            display: flex;
+            gap: 30px;
+        }
+        .device-info-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .device-info-label {
+            font-size: 11px;
+            color: #555;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .device-info-value {
+            font-size: 13px;
+            font-weight: 600;
+            color: #00d4ff;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+        }
+        .meta-info {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            font-size: 11px;
+            color: #444;
+        }
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            color: #00ff00;
+        }
+        .status-dot {
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background-color: currentColor;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+        .github-link a {
+            color: #444;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            transition: color 0.3s;
+        }
+        .github-link a:hover {
+            color: #00d4ff;
+        }
+        .github-icon {
+            width: 12px;
+            height: 12px;
+            fill: currentColor;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="main-title">网络流量实时监控</div>
+        <div class="sub-title">RouterOS Traffic Monitor</div>
+    </header>
+
+    <div class="chart-wrapper">
+        <div class="chart-header">
+            <span class="chart-title">实时流量监控</span>
+            <div class="time-selector">
+                <button class="time-btn active" id="btn-1m" onclick="setTimeRange(1)">1分</button>
+                <button class="time-btn" id="btn-5m" onclick="setTimeRange(5)">5分</button>
+                <button class="time-btn" id="btn-15m" onclick="setTimeRange(15)">15分</button>
+                <button class="time-btn" id="btn-30m" onclick="setTimeRange(30)">30分</button>
+                <button class="time-btn" id="btn-60m" onclick="setTimeRange(60)">1时</button>
+            </div>
+        </div>
+        <div id="monitor-container"></div>
+    </div>
+
+    <div class="bottom-bar">
+        <div class="device-info">
+            <div class="device-info-item">
+                <span class="device-info-label">型号</span>
+                <span class="device-info-value" id="device-model">-</span>
+            </div>
+            <div class="device-info-item">
+                <span class="device-info-label">接口 IP</span>
+                <span class="device-info-value" id="interface-ip">-</span>
+            </div>
+            <div class="device-info-item">
+                <span class="device-info-label">公网 IP</span>
+                <span class="device-info-value" id="public-ip">-</span>
+            </div>
+        </div>
+
+        <div class="meta-info">
+            <span>数据来源：RouterOS API | 存储：SQLite</span>
+            <span class="status-badge">
+                <span class="status-dot"></span>
+                <span id="status">运行中</span>
+            </span>
+            <span class="github-link">
+                <a href="https://github.com/RouterOS-Lab/Traffic-Monitor" target="_blank" rel="noopener noreferrer">
+                    <svg class="github-icon" viewBox="0 0 16 16">
+                        <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
+                    </svg>
+                    GitHub
+                </a>
+            </span>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/echarts/dist/echarts.min.js"></script>
+    <script src="/static/js/monitor.js"></script>
+</body>
+</html>

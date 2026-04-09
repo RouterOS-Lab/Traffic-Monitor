@@ -1,0 +1,22 @@
+# RouterOS Traffic Monitor 配置文件
+# 优先级：环境变量 > 本配置文件 > 默认配置
+
+routeros:
+  host: 192.168.88.1      # 路由器 IP
+  port: 80                  # REST API 端口
+  use_https: false          # 是否使用 HTTPS
+  username: admin           # 用户名
+  password: ""              # 密码（Docker 部署时建议通过环境变量设置）
+  interface: pppoe-out1     # 监控接口名
+
+database:
+  path: network_data.db     # 数据库文件路径
+  retention_hours: 1        # 数据保留时间（小时）
+
+web:
+  host: 0.0.0.0             # Web 监听地址
+  port: 5000                # Web 监听端口
+
+collector:
+  interval: 1               # 采集间隔（秒）
+  retry_interval: 5         # 重试间隔（秒）
